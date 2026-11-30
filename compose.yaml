@@ -1,0 +1,50 @@
+name: factory
+services:
+  orchestrator:
+    build: ./orchestrator
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      HOME: /tmp/home
+    user: "${HOST_UID}:${HOST_GID}"
+    group_add: ["${DOCKER_GID}"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${REPO_DIR}:${REPO_DIR}
+      - ${FACTORY_DIR:?set FACTORY_DIR in .env}/library:${FACTORY_DIR}/library:ro
+      - ${FACTORY_DIR}/skills:${FACTORY_DIR}/skills:ro
+      - ./state:/state
+
+  control:
+    image: factory-sandbox
+    pull_policy: never
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+    working_dir: /home/agent/workspace
+    environment:
+      GH_TOKEN: ${GH_TOKEN}
+    entrypoint: []
+    command: claude remote-control --name factory --spawn worktree --capacity 3
+    volumes:
+      - ${CONTROL_REPO_DIR}:/home/agent/workspace
+      - ${FACTORY_DIR:?set FACTORY_DIR in .env}/library:/opt/library:ro
+      - ${FACTORY_DIR}/skills:/home/agent/.claude/skills:ro
+      - control-home:/home/agent/.claude
+    depends_on: [sandbox-image]
+
+  sandbox-image:
+    image: factory-sandbox
+    build:
+      context: ./sandbox
+      args:
+        AGENT_UID: ${HOST_UID}
+        AGENT_GID: ${HOST_GID}
+        GIT_NAME: ${GIT_NAME}
+        GIT_EMAIL: ${GIT_EMAIL}
+    entrypoint: ["true"]
+    restart: "no"
+
+volumes:
+  control-home:

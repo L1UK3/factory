@@ -1,0 +1,13 @@
+{
+  "name": "factory",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ai-hero/sandcastle": "0.14.2",
+    "tsx": "^4",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "test": "tsx --test rules.test.mts"
+  }
+}

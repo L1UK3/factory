@@ -1,0 +1,4 @@
+.env
+state/*
+!state/.gitkeep
+node_modules/

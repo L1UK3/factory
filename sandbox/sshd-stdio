@@ -1,0 +1,24 @@
+#!/bin/sh
+# One SSH connection over stdin/stdout (via docker exec). No ports are opened.
+set -eu
+dir="${SSHD_DIR:-$HOME/.ssh-server}"
+keys="${SSHD_KEYS:-/etc/ssh/factory_authorized_keys}"
+umask 077
+cfg="$(mktemp "$dir/config.XXXXXX")"
+{
+  echo "HostKey $dir/host_key"
+  echo "AuthorizedKeysFile $keys"
+  echo "PasswordAuthentication no"
+  echo "KbdInteractiveAuthentication no"
+  echo "UsePAM no"
+  echo "StrictModes no"
+  echo "PidFile none"
+  echo "Subsystem sftp internal-sftp"
+  printf 'SetEnv PATH="%s"' "$PATH"
+  for v in CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CONFIG_DIR; do
+    eval "val=\${$v:-}"
+    [ -z "$val" ] || printf ' %s="%s"' "$v" "$val"
+  done
+  echo
+} > "$cfg"
+exec /usr/sbin/sshd -i -e -f "$cfg" 2>>"$dir/sshd.log"
