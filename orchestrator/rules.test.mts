@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkState, TriageResult, splitIssueBody, blockersInBody } from "./rules.mts";
+import { checkState, TriageResult, splitIssueBody, blockersInBody, commitProblems } from "./rules.mts";
 
 test("missing checks cannot pass", () => {
   assert.equal(checkState([]), "missing");
@@ -28,4 +28,16 @@ test("split issues may only be blocked by earlier ones, and the parent is not bu
 test("split issue bodies carry blockers the factory can read back", () => {
   assert.deepEqual(blockersInBody(splitIssueBody(7, "Do it.", [8, 9])), [8, 9]);
   assert.deepEqual(blockersInBody(splitIssueBody(7, "Do it.", [])), []);
+});
+
+test("short commits without attribution pass", () => {
+  assert.deepEqual(commitProblems("Add event filter\n\nKeeps past events out."), []);
+  assert.deepEqual(commitProblems(`Merge remote-tracking branch 'origin/factory/issue-12' into factory/issue-12`), []);
+});
+
+test("long subjects and Claude credits are rejected", () => {
+  assert.equal(commitProblems("x".repeat(73)).length, 1);
+  assert.equal(commitProblems("Fix bug\n\nCo-Authored-By: Claude <noreply@anthropic.com>").length, 1);
+  assert.equal(commitProblems("Fix bug\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)").length, 1);
+  assert.equal(commitProblems("\n\nbody only").length, 1);
 });

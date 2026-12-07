@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync, appendFileSync, readFileS
 import { promisify } from "node:util";
 import * as sc from "@ai-hero/sandcastle";
 import { docker } from "@ai-hero/sandcastle/sandboxes/docker";
-import { MARK, STATES, Issue, has, needsTriage, canBuild, blockersInBody, checkState, Check, TriageResult, splitIssueBody } from "./rules.mts";
+import { MARK, STATES, Issue, has, needsTriage, canBuild, blockersInBody, checkState, Check, TriageResult, splitIssueBody, commitProblems } from "./rules.mts";
 
 const exec = promisify(execFile);
 function need(k: string): string {
@@ -30,6 +30,17 @@ const ghJson = async <T,>(...a: string[]): Promise<T> => JSON.parse(await gh(...
 const git = async (...a: string[]) =>
   (await exec("git", ["-C", REPO_DIR, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
     "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", ...a])).stdout.trim();
+
+// Last line of defence for the commit rules: refuse to push commits that break them
+async function checkCommits(range: string) {
+  const bad = (await git("log", "--format=%h%x00%B%x1e", range)).split("\x1e").map((c) => c.trim()).filter(Boolean)
+    .flatMap((c) => {
+      const [sha, msg] = c.split("\0");
+      const p = commitProblems(msg ?? "");
+      return p.length ? [`${sha}: ${p.join(", ")}`] : [];
+    });
+  if (bad.length) throw new Error(`commits break the commit rules, SSH in and reword them:\n${bad.join("\n")}`);
+}
 
 const branchOf = (n: number) => `factory/issue-${n}`;
 const envs = new Map<number, Promise<sc.Sandbox>>();
@@ -146,6 +157,7 @@ Commit to the current branch. Do not push.
 
 ${thread(i)}`);
   if ((await git("rev-list", "--count", `origin/${BASE}..${branch}`)) === "0") throw new Error("agent made no commits");
+  await checkCommits(`origin/${BASE}..${branch}`);
   await git("push", "origin", `${branch}:${branch}`);
   await gh("pr", "create", "-R", REPO, "--head", branch, "--base", BASE, "--title", i.title,
     "--body", `Closes #${i.number}\n\nAdd label \`rework\` (after commenting), \`ship\` or \`hold\`.\n\nSSH: \`factory-${i.number}\``);
@@ -180,6 +192,7 @@ async function syncBranch(box: sc.Sandbox, branch: string): Promise<boolean> {
     if (m.exitCode !== 0) throw new Error(`could not merge origin/${branch}: SSH in to resolve it`);
   }
   if ((await git("rev-list", "--count", `origin/${branch}..${branch}`)) === "0") return false;
+  await checkCommits(`origin/${branch}..${branch}`);
   await git("push", "origin", `${branch}:${branch}`);
   return true;
 }

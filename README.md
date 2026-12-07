@@ -80,4 +80,6 @@ capped by `MAX_RUNS_PER_DAY` and `MAX_PARALLEL`. Failures don't retry on their o
   workspace are lost.
 - Add project toolchains to `sandbox/Dockerfile`, then rebuild.
 - Agent commit rules (small, short, no Claude attribution) live in `sandbox/claude/`; edit them there, then rebuild.
+  `sandbox/commit-msg` rejects long subjects and Claude credits in every container, and the orchestrator
+  refuses to push commits that break them (`commitProblems` in `orchestrator/rules.mts`; keep the two in step).
 - `library/README.md` (React templates to reuse) is mounted read-only at `/opt/library` in every agent container; edits apply without a rebuild.

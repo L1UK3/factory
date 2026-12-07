@@ -59,6 +59,19 @@ export function checkState(checks: Check[]): "pass" | "wait" | "fail" | "missing
   return wait ? "wait" : "pass";
 }
 
+// Commit rules (see sandbox/claude/CLAUDE.md). Keep in step with sandbox/commit-msg.
+export const MAX_SUBJECT = 72;
+const ATTRIBUTION = /co-authored-by:.*(claude|anthropic)|generated (with|by) .*claude|noreply@anthropic\.com/i;
+export function commitProblems(message: string): string[] {
+  const subject = message.split("\n", 1)[0].trim(), problems: string[] = [];
+  if (!subject) problems.push("empty subject");
+  // Git writes merge subjects itself and they include branch names, so only check the length of others
+  if (!subject.startsWith("Merge ") && subject.length > MAX_SUBJECT)
+    problems.push(`subject is ${subject.length} characters (max ${MAX_SUBJECT})`);
+  if (ATTRIBUTION.test(message)) problems.push("credits Claude");
+  return problems;
+}
+
 // Body for an issue split out by triage, in the "Blocked by" form that blockersInBody reads.
 export function splitIssueBody(parent: number, body: string, blockers: number[]): string {
   const deps = blockers.length ? `\n\n## Blocked by\n${blockers.map((b) => `- #${b}`).join("\n")}` : "";
