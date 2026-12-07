@@ -1,0 +1,19 @@
+#!/bin/sh
+# Commit rules for every agent and SSH session. Keep in step with commitProblems in orchestrator/rules.mts.
+msg="$(grep -v '^#' "$1")"
+subject="$(printf '%s\n' "$msg" | sed -n '/[^[:space:]]/{p;q;}')"
+fail=0
+if [ -z "$subject" ]; then
+  echo "commit-msg: empty subject" >&2; fail=1
+fi
+case "$subject" in
+  Merge\ *) ;;
+  *) if [ "${#subject}" -gt 72 ]; then
+       echo "commit-msg: subject is ${#subject} characters; keep it under ~60 (max 72)" >&2; fail=1
+     fi ;;
+esac
+if printf '%s\n' "$msg" | grep -Eiq 'co-authored-by:.*(claude|anthropic)|generated (with|by) .*claude|noreply@anthropic\.com'; then
+  echo "commit-msg: remove the Claude co-author/attribution line" >&2; fail=1
+fi
+[ "$fail" -eq 0 ] || echo "commit-msg: one logical change per commit, short imperative subject, no AI attribution" >&2
+exit "$fail"

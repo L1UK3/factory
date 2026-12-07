@@ -14,6 +14,7 @@ RUN groupmod -o -g $AGENT_GID node \
  && usermod -p '*' agent
 COPY --chmod=755 sshd-stdio /usr/local/bin/sshd-stdio
 COPY --chmod=644 authorized_keys /etc/ssh/factory_authorized_keys
+COPY --chmod=755 commit-msg /etc/git-hooks/commit-msg
 # Commit rules and no Claude attribution, for every agent (managed config survives the control volume)
 COPY --chmod=644 claude/CLAUDE.md claude/managed-settings.json /etc/claude-code/
 # COPY --chmod also applies to the folder it creates; give it the execute bit so agents can read it
@@ -22,6 +23,7 @@ USER ${AGENT_UID}:${AGENT_GID}
 RUN mkdir -p /home/agent/.ssh-server /home/agent/.claude /home/agent/workspace \
  && ssh-keygen -q -t ed25519 -N '' -f /home/agent/.ssh-server/host_key \
  && git config --global user.name "$GIT_NAME" && git config --global user.email "$GIT_EMAIL" \
+ && git config --global core.hooksPath /etc/git-hooks \
  && git config --global credential.https://github.com.helper '!gh auth git-credential'
 RUN curl -fsSL https://claude.ai/install.sh | bash -s 2.1.332
 RUN npx --yes playwright@1.65.1 install chromium
