@@ -153,7 +153,7 @@ async function implement(i: Issue) {
   await agent(box, `implement-${i.number}`,
     `Read and follow /home/agent/.claude/skills/implement/SKILL.md for the issue below. Where it says to call a skill,
 read that skill under /home/agent/.claude/skills/. Review against origin/${BASE}. This run is unattended: don't ask questions.
-Commit to the current branch. Do not push.
+Commit to the current branch in small commits, one logical change each, following the commit rules. Do not push.
 
 ${thread(i)}`);
   if ((await git("rev-list", "--count", `origin/${BASE}..${branch}`)) === "0") throw new Error("agent made no commits");
@@ -207,7 +207,7 @@ async function handlePR(pr: PR, n: number) {
     if (!takeRun()) return;
     await agent(box, `rework-${n}`,
       `Address this review feedback on the current branch, using /home/agent/.claude/skills/tdd/SKILL.md where behaviour changes.
-Run typechecks and tests, then commit. Do not push.
+Run typechecks and tests, then commit in small commits, one logical change each, following the commit rules. Do not push.
 
 ${await feedback(pr.number)}`);
     const pushed = await syncBranch(box, branch);
